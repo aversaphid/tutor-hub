@@ -25,7 +25,7 @@ export default function LessonNotesModal({
   const [saveMessage, setSaveMessage] = useState("");
 
   useEffect(() => {
-    if (session && isOpen) {
+    if (session?.id && isOpen) {
       let draftNotes = "";
       let draftCovered = "";
       try {
@@ -39,7 +39,10 @@ export default function LessonNotesModal({
       setSaveStatus(null);
       setSaveMessage("");
     }
-  }, [session, isOpen]);
+    // Re-initialize only when the modal opens or switches to a different session
+    // so background polling/SSE refreshes of `session` don't wipe unsaved typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.id, isOpen]);
 
   const saveNotesToApi = async (notesToSave: string, coveredToSave: string): Promise<boolean> => {
     if (!session?.id) return false;
@@ -167,7 +170,13 @@ export default function LessonNotesModal({
           <textarea
             rows={3}
             value={covered}
-            onChange={(e) => setCovered(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setCovered(val);
+              try {
+                if (session?.id) localStorage.setItem(`tutor_draft_covered_${session.id}`, val);
+              } catch {}
+            }}
             placeholder="e.g. Quadratic equations and factorisation. Worked through questions 1-5, practiced exam paper 2 algebra..."
             className="w-full p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#48A5EE] transition-all text-xs resize-none"
           />
@@ -193,7 +202,13 @@ export default function LessonNotesModal({
           <textarea
             rows={3}
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setNotes(val);
+              try {
+                if (session?.id) localStorage.setItem(`tutor_draft_notes_${session.id}`, val);
+              } catch {}
+            }}
             placeholder="e.g. Set textbook p. 42 Q 1-6 for homework. Reviewed negative signs and brackets..."
             className="w-full p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-purple-500 dark:focus:border-purple-400 transition-all text-xs resize-none"
           />
