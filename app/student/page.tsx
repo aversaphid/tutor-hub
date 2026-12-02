@@ -32,6 +32,7 @@ import {
   Paperclip,
   Loader2,
   ListChecks,
+  FolderOpen,
 } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -164,7 +165,7 @@ function StudentLobbyContent() {
           setShowCurriculumToStudent(false);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [currentUser?.id]);
 
   useEffect(() => {
@@ -293,7 +294,7 @@ function StudentLobbyContent() {
             if (data?.type === "SETTINGS_UPDATED") {
               window.dispatchEvent(new CustomEvent("th_settings_updated", { detail: data }));
             }
-          } catch {}
+          } catch { }
           loadStudentSessions(currentUser.id);
         });
         es.addEventListener("calculator-sync", (e: any) => {
@@ -310,7 +311,7 @@ function StudentLobbyContent() {
               setIsCalculatorOpen(true);
             }
             window.dispatchEvent(new CustomEvent("th_calculator_sync", { detail: data }));
-          } catch {}
+          } catch { }
         });
         es.onerror = () => {
           isSseConnectedRef.current = false;
@@ -661,7 +662,7 @@ function StudentLobbyContent() {
           <div className="space-y-3">
             {/* Top Toolbar: Study tabs with full unobstructed horizontal width */}
             <div className="px-1 min-w-0">
-              <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap scrollbar-none py-1">
+              <div className="flex flex-wrap items-center justify-center gap-2 py-1">
                 <button
                   type="button"
                   data-tour="student-exams"
@@ -679,7 +680,7 @@ function StudentLobbyContent() {
                   title="View past lesson notes & homework history"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                  <span>Notes &amp; Homework</span>
+                  <span>Notes</span>
                 </button>
                 {showCurriculumToStudent && (
                   <button
@@ -698,8 +699,8 @@ function StudentLobbyContent() {
                   className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/60 border border-purple-200 dark:border-purple-800 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
                   title="Open Shared Resources & Revision Library"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                  <span>Shared Resources</span>
+                  <FolderOpen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>Resources</span>
                 </button>
                 <button
                   type="button"
@@ -788,76 +789,75 @@ function StudentLobbyContent() {
                 {(activeSession.status === "SCHEDULED" ||
                   activeSession.status === "DELAYED" ||
                   activeSession.status === "IN_PROGRESS") && (
-                  <div data-tour="student-topic-box" className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5 transition-colors">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-xl bg-[#48A5EE]/10 text-[#48A5EE] flex items-center justify-center shrink-0">
-                        <BookOpen className="w-3.5 h-3.5" />
+                    <div data-tour="student-topic-box" className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5 transition-colors">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-xl bg-[#48A5EE]/10 text-[#48A5EE] flex items-center justify-center shrink-0">
+                          <BookOpen className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                            What would you like to cover today?
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Your tutor sees this instantly.
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                          What would you like to cover today?
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Your tutor sees this instantly.
-                        </p>
+                      <div className="flex gap-2">
+                        <input
+                          id="student-topic-input"
+                          type="text"
+                          value={topicInput}
+                          onChange={(e) => setTopicInput(e.target.value)}
+                          onKeyDown={(e) => e.key === "Enter" && handleSaveTopic()}
+                          placeholder="e.g. Quadratics, Past paper Q5..."
+                          maxLength={300}
+                          className="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 text-xs focus:outline-none focus:border-[#48A5EE] transition-colors"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleSaveTopic}
+                          disabled={isSavingTopic}
+                          className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1 shadow-sm transition-all disabled:opacity-50 cursor-pointer shrink-0 ${topicError
+                              ? "bg-rose-600 hover:bg-rose-700 text-white"
+                              : topicSaved
+                                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                : "bg-[#48A5EE] hover:bg-[#3292dc] text-white"
+                            }`}
+                        >
+                          {isSavingTopic ? (
+                            <>
+                              <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                              <span>...</span>
+                            </>
+                          ) : topicError ? (
+                            <>
+                              <AlertCircle className="w-3 h-3 shrink-0" />
+                              <span>Failed to save</span>
+                            </>
+                          ) : topicSaved ? (
+                            <>
+                              <Check className="w-3 h-3 shrink-0" />
+                              <span>Saved!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Send className="w-3 h-3 shrink-0" />
+                              <span>Save</span>
+                            </>
+                          )}
+                        </button>
                       </div>
+                      {activeSession.studentTopic && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-0.5">
+                          Current:{" "}
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">
+                            {activeSession.studentTopic}
+                          </span>
+                        </p>
+                      )}
                     </div>
-                    <div className="flex gap-2">
-                      <input
-                        id="student-topic-input"
-                        type="text"
-                        value={topicInput}
-                        onChange={(e) => setTopicInput(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && handleSaveTopic()}
-                        placeholder="e.g. Quadratics, Past paper Q5..."
-                        maxLength={300}
-                        className="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 text-xs focus:outline-none focus:border-[#48A5EE] transition-colors"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSaveTopic}
-                        disabled={isSavingTopic}
-                        className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1 shadow-sm transition-all disabled:opacity-50 cursor-pointer shrink-0 ${
-                          topicError
-                            ? "bg-rose-600 hover:bg-rose-700 text-white"
-                            : topicSaved
-                            ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                            : "bg-[#48A5EE] hover:bg-[#3292dc] text-white"
-                        }`}
-                      >
-                        {isSavingTopic ? (
-                          <>
-                            <Loader2 className="w-3 h-3 animate-spin shrink-0" />
-                            <span>...</span>
-                          </>
-                        ) : topicError ? (
-                          <>
-                            <AlertCircle className="w-3 h-3 shrink-0" />
-                            <span>Failed to save</span>
-                          </>
-                        ) : topicSaved ? (
-                          <>
-                            <Check className="w-3 h-3 shrink-0" />
-                            <span>Saved!</span>
-                          </>
-                        ) : (
-                          <>
-                            <Send className="w-3 h-3 shrink-0" />
-                            <span>Save</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                    {activeSession.studentTopic && (
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-0.5">
-                        Current:{" "}
-                        <span className="font-semibold text-slate-700 dark:text-slate-300">
-                          {activeSession.studentTopic}
-                        </span>
-                      </p>
-                    )}
-                  </div>
-                )}
+                  )}
 
                 {/* Tutor Contact Info & Email */}
                 {activeSession.tutor && (
@@ -1025,7 +1025,7 @@ function StudentLobbyContent() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/60 border border-purple-200 dark:border-purple-800 shadow-2xs transition-colors cursor-pointer"
               >
                 <BookOpen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                <span>Notes &amp; Homework</span>
+                <span>Notes</span>
               </button>
               {showCurriculumToStudent && (
                 <button
@@ -1042,8 +1042,8 @@ function StudentLobbyContent() {
                 onClick={() => setIsResourcesOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/60 border border-purple-200 dark:border-purple-800 shadow-2xs transition-colors cursor-pointer"
               >
-                <BookOpen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                <span>Shared Resources</span>
+                <FolderOpen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                <span>Resources</span>
               </button>
               <button
                 type="button"
