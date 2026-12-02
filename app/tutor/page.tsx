@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 import CalendarSubscriptionModal from "@/components/calendar-subscription-modal";
 import LessonCountdownBadge from "@/components/lesson-countdown-badge";
 import NotesHistoryModal from "@/components/notes-history-modal";
+import CurriculumChecklistModal from "@/components/curriculum-checklist-modal";
 import EmailTemplateModal from "@/components/email-template-modal";
 import {
   Calendar,
@@ -57,6 +58,7 @@ import {
   Info,
   Mail,
   Phone,
+  ListChecks,
 } from "lucide-react";
 import CancelLessonModal from "@/components/cancel-lesson-modal";
 import DelayReasonModal from "@/components/delay-reason-modal";
@@ -144,6 +146,15 @@ export default function TutorDashboardPage() {
   const openNotesHistoryForStudent = (student: { id: string; name: string }) => {
     setNotesHistoryStudent(student);
     setIsNotesHistoryOpen(true);
+  };
+
+  // Curriculum Checklist Modal
+  const [isCurriculumModalOpen, setIsCurriculumModalOpen] = useState(false);
+  const [curriculumStudent, setCurriculumStudent] = useState<{ id: string; name: string } | null>(null);
+
+  const openCurriculumForStudent = (student: { id: string; name: string }) => {
+    setCurriculumStudent(student);
+    setIsCurriculumModalOpen(true);
   };
 
   // Email Template Modal
@@ -439,6 +450,21 @@ export default function TutorDashboardPage() {
 
     return () => clearTimeout(timer);
   }, [activeLesson?.id, activeLesson?.status, activeLesson?.scheduledStartTime, activeLesson?.scheduledEndTime]);
+
+  // Auto-advance activeLesson to the next upcoming lesson as soon as scheduledEndTime passes
+  useEffect(() => {
+    if (!activeLesson || activeLesson.status === "COMPLETED" || activeLesson.status === "CANCELLED") return;
+    const endMs = new Date(activeLesson.scheduledEndTime).getTime();
+    const now = Date.now();
+    const delay = Math.max(0, endMs - now) + 500;
+
+    const timer = setTimeout(() => {
+      loadLiveSession();
+      loadMySessions();
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [activeLesson?.id, activeLesson?.status, activeLesson?.scheduledEndTime]);
 
   const isSseConnectedRef = useRef(false);
 
@@ -1122,9 +1148,9 @@ export default function TutorDashboardPage() {
 
   const isLessonLive =
     activeLesson &&
+    currentTime < new Date(activeLesson.scheduledEndTime).getTime() &&
     (activeLesson.status === "IN_PROGRESS" ||
       (currentTime >= new Date(activeLesson.scheduledStartTime).getTime() &&
-        currentTime < new Date(activeLesson.scheduledEndTime).getTime() &&
         activeLesson.status !== "COMPLETED" &&
         activeLesson.status !== "CANCELLED"));
 
@@ -1688,6 +1714,18 @@ export default function TutorDashboardPage() {
                       <span className="w-2 h-2 rounded-full bg-purple-600 dark:bg-purple-400" title="Notes or topics added" />
                     )}
                   </button>
+
+                  {activeLesson.tutee?.id && (
+                    <button
+                      type="button"
+                      onClick={() => openCurriculumForStudent({ id: activeLesson.tutee.id, name: activeLesson.tutee.name || "Student" })}
+                      className="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                      title="Manage this student's topic checklist and visibility"
+                    >
+                      <ListChecks className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <span>Topics</span>
+                    </button>
+                  )}
 
                   <button
                     onClick={() => handleCancelSession(activeLesson)}
@@ -2296,6 +2334,16 @@ export default function TutorDashboardPage() {
                         >
                           <BookOpen className="w-3 h-3 text-purple-600 dark:text-purple-400" />
                           <span>Notes</span>
+                        </button>
+
+                        {/* Curriculum Topic Checklist Button */}
+                        <button
+                          onClick={() => openCurriculumForStudent(student)}
+                          className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer border border-indigo-200 dark:border-indigo-800"
+                          title="Manage student's custom topic checklist"
+                        >
+                          <ListChecks className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                          <span>Topics</span>
                         </button>
 
                         {/* Visible PIN */}
@@ -3653,6 +3701,15 @@ export default function TutorDashboardPage() {
             prev.map((s) => (s.id === sessionId ? { ...s, feedbackNotes: newNotes } : s))
           );
         }}
+      />
+
+      <CurriculumChecklistModal
+        isOpen={isCurriculumModalOpen}
+        onClose={() => {
+          setIsCurriculumModalOpen(false);
+          setCurriculumStudent(null);
+        }}
+        student={curriculumStudent}
       />
 
       {/* Change Password Modal */}

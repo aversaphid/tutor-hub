@@ -31,6 +31,7 @@ import {
   Edit3,
   Paperclip,
   Loader2,
+  ListChecks,
 } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -38,6 +39,7 @@ import { formatTutorName } from "@/lib/format";
 import ExamCountdownModal from "@/components/exam-countdown-modal";
 import CalendarSubscriptionModal from "@/components/calendar-subscription-modal";
 import NotesHistoryModal from "@/components/notes-history-modal";
+import CurriculumChecklistModal from "@/components/curriculum-checklist-modal";
 import HomeworkAttachments from "@/components/homework-attachments";
 import PushNotificationToggle from "@/components/push-notification-toggle";
 import { resolveActiveSession } from "@/lib/session-utils";
@@ -68,6 +70,8 @@ function StudentLobbyContent() {
   const [isResourcesOpen, setIsResourcesOpen] = useState(false);
   const [isCalendarSubOpen, setIsCalendarSubOpen] = useState(false);
   const [isNotesHistoryOpen, setIsNotesHistoryOpen] = useState(false);
+  const [isCurriculumOpen, setIsCurriculumOpen] = useState(false);
+  const [showCurriculumToStudent, setShowCurriculumToStudent] = useState(false);
   const [copiedTutorEmail, setCopiedTutorEmail] = useState(false);
 
   // Student topic for lesson
@@ -147,6 +151,21 @@ function StudentLobbyContent() {
     const cleanName = (tutorName || "tutor").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
     return `${cleanName}@lbmathstuition.co.uk`;
   };
+
+  // Check if tutor has enabled Topic Progress visibility for this student
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    fetch("/api/curriculum")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && !data.hidden && data.student?.showCurriculumToStudent) {
+          setShowCurriculumToStudent(true);
+        } else {
+          setShowCurriculumToStudent(false);
+        }
+      })
+      .catch(() => {});
+  }, [currentUser?.id]);
 
   useEffect(() => {
     async function init() {
@@ -662,6 +681,17 @@ function StudentLobbyContent() {
                   <BookOpen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                   <span>Notes &amp; Homework</span>
                 </button>
+                {showCurriculumToStudent && (
+                  <button
+                    type="button"
+                    onClick={() => setIsCurriculumOpen(true)}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                    title="View your topic progress checklist"
+                  >
+                    <ListChecks className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>Topic Progress</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setIsResourcesOpen(true)}
@@ -997,6 +1027,16 @@ function StudentLobbyContent() {
                 <BookOpen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                 <span>Notes &amp; Homework</span>
               </button>
+              {showCurriculumToStudent && (
+                <button
+                  type="button"
+                  onClick={() => setIsCurriculumOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 shadow-2xs transition-colors cursor-pointer"
+                >
+                  <ListChecks className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <span>Topic Progress</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setIsResourcesOpen(true)}
@@ -1135,6 +1175,14 @@ function StudentLobbyContent() {
         isOpen={isNotesHistoryOpen}
         onClose={() => setIsNotesHistoryOpen(false)}
         student={currentUser ? { id: currentUser.id, name: currentUser.name } : null}
+      />
+
+      {/* Topic Progress Checklist Modal (if enabled for student) */}
+      <CurriculumChecklistModal
+        isOpen={isCurriculumOpen}
+        onClose={() => setIsCurriculumOpen(false)}
+        student={currentUser ? { id: currentUser.id, name: currentUser.name } : null}
+        readOnly
       />
 
       <Footer />

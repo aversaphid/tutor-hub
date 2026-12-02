@@ -54,6 +54,9 @@ async function setup() {
   try {
     await client.execute(`ALTER TABLE "User" ADD COLUMN "parentPhone" TEXT;`);
   } catch { }
+  try {
+    await client.execute(`ALTER TABLE "User" ADD COLUMN "showCurriculumToStudent" BOOLEAN NOT NULL DEFAULT false;`);
+  } catch { }
 
   // 2. Create Session table
   await client.execute(`
@@ -159,6 +162,22 @@ async function setup() {
     );
   `);
 
+  // 6b. Create CurriculumItem table
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS "CurriculumItem" (
+      "id" TEXT NOT NULL PRIMARY KEY,
+      "studentId" TEXT NOT NULL,
+      "topic" TEXT NOT NULL,
+      "category" TEXT,
+      "status" TEXT NOT NULL DEFAULT 'NOT_STARTED',
+      "sortOrder" INTEGER NOT NULL DEFAULT 0,
+      "notes" TEXT,
+      "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT "CurriculumItem_studentId_fkey" FOREIGN KEY ("studentId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    );
+  `);
+
   // 7. Create Indexes
   await client.execute(`CREATE UNIQUE INDEX IF NOT EXISTS "User_email_key" ON "User"("email");`);
   await client.execute(`CREATE UNIQUE INDEX IF NOT EXISTS "User_magicKey_key" ON "User"("magicKey");`);
@@ -183,6 +202,7 @@ async function setup() {
 
   await client.execute(`CREATE UNIQUE INDEX IF NOT EXISTS "PushSubscription_endpoint_key" ON "PushSubscription"("endpoint");`);
   await client.execute(`CREATE INDEX IF NOT EXISTS "PushSubscription_userId_idx" ON "PushSubscription"("userId");`);
+  await client.execute(`CREATE INDEX IF NOT EXISTS "CurriculumItem_studentId_sortOrder_idx" ON "CurriculumItem"("studentId", "sortOrder");`);
 
   console.log("✅ All tables and indexes created on Turso.");
 

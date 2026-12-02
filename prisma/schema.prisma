@@ -50,12 +50,16 @@ model User {
   pinLockedUntil    DateTime?
   failedPinAttempts Int       @default(0)
 
+  // Curriculum / Topic Checklist visibility toggle for student/parent view
+  showCurriculumToStudent Boolean @default(false)
+
   tutorSessions Session[] @relation("TutorSessions")
   tuteeSessions Session[] @relation("TuteeSessions")
   unavailabilities TutorUnavailability[] @relation("TutorUnavailability")
   auditLogs     AuditLog[]
   resources     Resource[]
   pushSubscriptions PushSubscription[]
+  curriculumItems   CurriculumItem[]
 
   @@index([role])
   @@index([pin])
@@ -175,5 +179,20 @@ model PushSubscription {
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+}
+
+model CurriculumItem {
+  id        String   @id @default(cuid())
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  topic     String
+  category  String?
+  status    String   @default("NOT_STARTED") // "NOT_STARTED" | "PRACTISED" | "MASTERED"
+  sortOrder Int      @default(0)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId, sortOrder])
 }
 

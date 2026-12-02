@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, FileText, Check, Loader2, Info, BookOpen, Sparkles, Paperclip, AlertCircle } from "lucide-react";
+import { X, FileText, Check, Loader2, Info, BookOpen, Sparkles, Paperclip, AlertCircle, History, ChevronDown, ChevronUp, ListChecks } from "lucide-react";
 import HomeworkAttachments from "./homework-attachments";
+import CurriculumChecklistModal from "./curriculum-checklist-modal";
 
 interface LessonNotesModalProps {
   isOpen: boolean;
@@ -23,6 +24,11 @@ export default function LessonNotesModal({
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"success" | "error" | null>(null);
   const [saveMessage, setSaveMessage] = useState("");
+  const [showPrevNotes, setShowPrevNotes] = useState(false);
+  const [loadingPrevNotes, setLoadingPrevNotes] = useState(false);
+  const [prevLessonEntry, setPrevLessonEntry] = useState<any>(null);
+  const [prevNotesFetchedForSessionId, setPrevNotesFetchedForSessionId] = useState<string | null>(null);
+  const [isCurriculumOpen, setIsCurriculumOpen] = useState(false);
 
   useEffect(() => {
     if (session?.id && isOpen) {
@@ -38,6 +44,9 @@ export default function LessonNotesModal({
       setAttachments(session.attachments || []);
       setSaveStatus(null);
       setSaveMessage("");
+      setShowPrevNotes(false);
+      setPrevLessonEntry(null);
+      setPrevNotesFetchedForSessionId(null);
     }
     // Re-initialize only when the modal opens or switches to a different session
     // so background polling/SSE refreshes of `session` don't wipe unsaved typing.
@@ -149,6 +158,33 @@ export default function LessonNotesModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, notes, covered, session]);
 
+  const handleTogglePrevNotes = async () => {
+    const next = !showPrevNotes;
+    setShowPrevNotes(next);
+    const tuteeId = session?.tuteeId || session?.tutee?.id;
+    if (!next || !tuteeId || prevNotesFetchedForSessionId === session?.id) return;
+
+    setLoadingPrevNotes(true);
+    try {
+      const res = await fetch(`/api/notes-history?studentId=${encodeURIComponent(tuteeId)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const currentStart = session?.scheduledStartTime ? new Date(session.scheduledStartTime).getTime() : Date.now();
+        const previous = (data.history || []).find((entry: any) => {
+          if (entry.id === session?.id) return false;
+          const entryStart = new Date(entry.scheduledStartTime).getTime();
+          return entryStart < currentStart;
+        });
+        setPrevLessonEntry(previous || null);
+        setPrevNotesFetchedForSessionId(session?.id || null);
+      }
+    } catch (err) {
+      console.error("Failed to fetch previous lesson notes:", err);
+    } finally {
+      setLoadingPrevNotes(false);
+    }
+  };
+
   if (!isOpen || !session) return null;
 
   return (
@@ -169,12 +205,39 @@ export default function LessonNotesModal({
         </button>
 
         {/* Header */}
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
+        <div className="space-y-1 pr-8">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5" />
               <span>Lesson Notes &amp; Covered Topics</span>
             </span>
+            {(session.tuteeId || session.tutee?.id) && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setIsCurriculumOpen(true)}
+                  className="text-[11px] font-bold px-2.5 py-1 rounded-full border bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="Open student's custom topic checklist"
+                >
+                  <ListChecks className="w-3 h-3" />
+                  <span>Topics</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTogglePrevNotes}
+                  className={`text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    showPrevNotes
+                      ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  }`}
+                  title="View covered topics & homework notes from the previous lesson"
+                >
+                  <History className="w-3 h-3" />
+                  <span>Prev Lesson Notes</span>
+                  {showPrevNotes ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                </button>
+              </div>
+            )}
           </div>
           <h3 className="text-xl font-extrabold text-slate-800 dark:text-slate-100">
             Notes for {session.tutee?.name || "Student"}
@@ -184,6 +247,51 @@ export default function LessonNotesModal({
             <span>Jot down topics covered and notes during the lesson. All entries are saved and prefilled into your completion report.</span>
           </p>
         </div>
+
+        {/* Collapsible Previous Lesson Notes Drawer */}
+        {showPrevNotes && (
+          <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 space-y-2 text-xs animate-in fade-in duration-150">
+            {loadingPrevNotes ? (
+              <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-medium py-1">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Loading previous lesson notes...</span>
+              </div>
+            ) : !prevLessonEntry ? (
+              <p className="text-amber-800/80 dark:text-amber-300/80">
+                No previous lesson notes or homework recorded for {session.tutee?.name || "this student"} yet.
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                  <span className="flex items-center gap-1.5">
+                    <History className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>
+                      Previous Lesson (
+                      {new Date(prevLessonEntry.scheduledStartTime).toLocaleDateString([], {
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short",
+                      })}
+                      )
+                    </span>
+                  </span>
+                </div>
+                {prevLessonEntry.feedbackCovered && (
+                  <div className="text-slate-700 dark:text-slate-200">
+                    <span className="font-semibold text-amber-900 dark:text-amber-200">Covered: </span>
+                    <span className="whitespace-pre-wrap">{prevLessonEntry.feedbackCovered}</span>
+                  </div>
+                )}
+                {prevLessonEntry.feedbackNotes && (
+                  <div className="text-slate-700 dark:text-slate-200">
+                    <span className="font-semibold text-amber-900 dark:text-amber-200">Notes &amp; Homework: </span>
+                    <span className="whitespace-pre-wrap">{prevLessonEntry.feedbackNotes}</span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
         {/* 1. What was covered today (partials / progress) - PREFILLS COMPLETION REPORT */}
         <div className="space-y-2 bg-sky-50/50 dark:bg-sky-950/20 p-3.5 rounded-2xl border border-sky-100 dark:border-sky-900/40">
@@ -317,6 +425,26 @@ export default function LessonNotesModal({
           </div>
         </div>
       </div>
+
+      <CurriculumChecklistModal
+        isOpen={isCurriculumOpen}
+        onClose={() => setIsCurriculumOpen(false)}
+        student={
+          session.tuteeId || session.tutee?.id
+            ? { id: session.tuteeId || session.tutee?.id, name: session.tutee?.name || "Student" }
+            : null
+        }
+        onSelectTopicForNotes={(topic) => {
+          setCovered((prev: string) => {
+            const trimmed = prev.trim();
+            const nextVal = trimmed ? `${trimmed}, ${topic}` : topic;
+            try {
+              if (session?.id) localStorage.setItem(`tutor_draft_covered_${session.id}`, nextVal);
+            } catch {}
+            return nextVal;
+          });
+        }}
+      />
     </div>
   );
 }
