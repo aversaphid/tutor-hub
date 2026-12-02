@@ -18,11 +18,31 @@ function createPrismaClient() {
     const libsql = createClient({
       url: tursoUrl,
       authToken: tursoAuthToken,
-      fetch: (input: any, init: any) =>
-        fetch(input, {
-          ...init,
-          keepalive: false, // Prevents dead TCP socket reuse after serverless isolate sleep/freeze
-        }),
+      fetch: async (input: any, init: any) => {
+        const maxAttempts = 3;
+        let lastErr: any;
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          try {
+            const reqInput = input instanceof Request ? input.clone() : input;
+            const res = await fetch(reqInput, {
+              ...init,
+              keepalive: false, // Prevents dead TCP socket reuse after serverless isolate sleep/freeze
+            });
+            if (res.status >= 502 && res.status <= 504 && attempt < maxAttempts - 1) {
+              await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
+              continue;
+            }
+            return res;
+          } catch (err) {
+            lastErr = err;
+            if (attempt < maxAttempts - 1) {
+              await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
+              continue;
+            }
+          }
+        }
+        throw lastErr;
+      },
     });
     const adapter = new PrismaLibSQL(libsql);
     return new PrismaClient({

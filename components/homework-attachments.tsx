@@ -45,6 +45,7 @@ export default function HomeworkAttachments({
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [failedFiles, setFailedFiles] = useState<File[]>([]);
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -108,6 +109,7 @@ export default function HomeworkAttachments({
   const handleUploadFiles = async (files: File[]) => {
     if (!sessionId) return;
     setErrorMsg(null);
+    setFailedFiles([]);
 
     const validFiles = files.filter((f) => f && f.size > 0);
     if (validFiles.length === 0) return;
@@ -121,29 +123,59 @@ export default function HomeworkAttachments({
     }
 
     setIsUploading(true);
+    const maxAttempts = 3;
 
     try {
       // Upload files sequentially to avoid hitting proxy request size limits and race conditions
       for (let i = 0; i < validFiles.length; i++) {
         const file = validFiles[i];
-        setUploadStatus({
-          current: i + 1,
-          total: validFiles.length,
-          name: file.name,
-        });
+        let uploaded = false;
+        let lastErr: any = null;
 
-        const formData = new FormData();
-        formData.append("file", file);
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          setUploadStatus({
+            current: i + 1,
+            total: validFiles.length,
+            name: attempt > 0 ? `${file.name} (retrying...)` : file.name,
+          });
 
-        const res = await fetch(`/api/sessions/${sessionId}/attachments`, {
-          method: "POST",
-          body: formData,
-        });
+          try {
+            const formData = new FormData();
+            formData.append("file", file);
 
-        const data = await parseApiResponse(res);
+            const res = await fetch(`/api/sessions/${sessionId}/attachments`, {
+              method: "POST",
+              body: formData,
+            });
 
-        if (onAttachmentsChange && data.attachments) {
-          onAttachmentsChange(data.attachments);
+            if (!res.ok && res.status >= 500 && res.status <= 504 && attempt < maxAttempts - 1) {
+              await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+              continue;
+            }
+
+            const data = await parseApiResponse(res);
+
+            if (onAttachmentsChange && data.attachments) {
+              onAttachmentsChange(data.attachments);
+            }
+            uploaded = true;
+            break;
+          } catch (err: any) {
+            lastErr = err;
+            // Don't retry 4xx client errors (only network errors or 5xx already handled above)
+            const msg = String(err?.message || "");
+            const isClientError = msg.includes("400") || msg.includes("401") || msg.includes("403") || msg.includes("413") || msg.includes("exceeds") || msg.includes("Unsupported");
+            if (!isClientError && attempt < maxAttempts - 1) {
+              await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+              continue;
+            }
+            break;
+          }
+        }
+
+        if (!uploaded) {
+          setFailedFiles(validFiles.slice(i));
+          throw lastErr || new Error(`Failed to upload "${file.name}".`);
         }
       }
     } catch (err: any) {
@@ -277,9 +309,20 @@ export default function HomeworkAttachments({
 
       {/* Error message */}
       {errorMsg && (
-        <div className="flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2 rounded-xl border border-rose-200 dark:border-rose-900">
-          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>{errorMsg}</span>
+        <div className="flex items-center justify-between gap-2 text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2 rounded-xl border border-rose-200 dark:border-rose-900">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{errorMsg}</span>
+          </div>
+          {failedFiles.length > 0 && !isUploading && (
+            <button
+              type="button"
+              onClick={() => handleUploadFiles(failedFiles)}
+              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shrink-0 cursor-pointer transition-colors"
+            >
+              Retry
+            </button>
+          )}
         </div>
       )}
 

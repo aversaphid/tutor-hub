@@ -102,23 +102,46 @@ export async function uploadAttachmentToStorage(
 
   try {
     const uploadUrl = `${url}/storage/v1/object/${bucket}/${encodeURIComponent(filePath).replace(/%2F/g, "/")}`;
-    const res = await fetch(uploadUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${serviceKey}`,
-        apikey: serviceKey,
-        "Content-Type": mimeType || "application/octet-stream",
-        "x-upsert": "true",
-      },
-      body: fileBytes as unknown as BodyInit,
-    });
+    const maxAttempts = 3;
+    let lastError = "";
 
-    if (!res.ok) {
-      const errText = await res.text();
-      return { success: false, error: `Upload failed: ${res.status} ${errText}` };
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const res = await fetch(uploadUrl, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${serviceKey}`,
+            apikey: serviceKey,
+            "Content-Type": mimeType || "application/octet-stream",
+            "x-upsert": "true",
+          },
+          body: fileBytes as unknown as BodyInit,
+        });
+
+        if (res.ok) {
+          return { success: true };
+        }
+
+        const errText = await res.text();
+        lastError = `Upload failed: ${res.status} ${errText}`;
+
+        // Retry on transient 5xx storage/gateway errors
+        if (res.status >= 500 && res.status <= 504 && attempt < maxAttempts - 1) {
+          await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+          continue;
+        }
+
+        return { success: false, error: lastError };
+      } catch (err: any) {
+        lastError = err?.message || "Network error uploading to storage.";
+        if (attempt < maxAttempts - 1) {
+          await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+          continue;
+        }
+      }
     }
 
-    return { success: true };
+    return { success: false, error: lastError || "Failed to upload file to storage." };
   } catch (err: any) {
     return { success: false, error: err?.message || "Storage upload exception." };
   }

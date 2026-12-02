@@ -44,44 +44,74 @@ export default function LessonNotesModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.id, isOpen]);
 
-  const saveNotesToApi = async (notesToSave: string, coveredToSave: string): Promise<boolean> => {
+  const saveNotesToApi = async (
+    notesToSave: string,
+    coveredToSave: string,
+    useKeepalive = false
+  ): Promise<boolean> => {
     if (!session?.id) return false;
     setIsSaving(true);
     setSaveStatus(null);
     setSaveMessage("");
+
+    const maxAttempts = 3;
+    let lastErrorMessage = "Failed to save";
+
     try {
-      const res = await fetch(`/api/sessions/${session.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          feedbackCovered: coveredToSave || null,
-          feedbackNotes: notesToSave || null,
-        }),
-        keepalive: true,
-      });
-      if (res.ok) {
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
         try {
-          localStorage.setItem(`tutor_draft_notes_${session.id}`, notesToSave);
-          localStorage.setItem(`tutor_draft_covered_${session.id}`, coveredToSave);
-        } catch {}
-        setSaveStatus("success");
-        setSaveMessage("Saved!");
-        setTimeout(() => {
-          setSaveMessage("");
-          setSaveStatus(null);
-        }, 2500);
-        onSaved(notesToSave, coveredToSave);
-        return true;
-      } else {
-        const errorData = await res.json().catch(() => null);
-        setSaveStatus("error");
-        setSaveMessage(errorData?.error || "Failed to save");
-        return false;
+          if (attempt > 0) {
+            setSaveMessage(`Retrying (${attempt}/${maxAttempts - 1})...`);
+          }
+          const res = await fetch(`/api/sessions/${session.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              feedbackCovered: coveredToSave || null,
+              feedbackNotes: notesToSave || null,
+            }),
+            ...(useKeepalive ? { keepalive: true } : {}),
+          });
+
+          if (res.ok) {
+            try {
+              localStorage.setItem(`tutor_draft_notes_${session.id}`, notesToSave);
+              localStorage.setItem(`tutor_draft_covered_${session.id}`, coveredToSave);
+            } catch {}
+            setSaveStatus("success");
+            setSaveMessage("Saved!");
+            setTimeout(() => {
+              setSaveMessage("");
+              setSaveStatus(null);
+            }, 2500);
+            onSaved(notesToSave, coveredToSave);
+            return true;
+          }
+
+          const errorData = await res.json().catch(() => null);
+          lastErrorMessage = errorData?.error || `Failed to save (${res.status})`;
+
+          // Retry only on transient 5xx server/gateway errors
+          if (res.status >= 500 && res.status <= 504 && attempt < maxAttempts - 1) {
+            await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+            continue;
+          }
+
+          setSaveStatus("error");
+          setSaveMessage(lastErrorMessage);
+          return false;
+        } catch (err) {
+          console.error(`Failed to save lesson notes (attempt ${attempt + 1}):`, err);
+          lastErrorMessage = "Network error saving";
+          if (attempt < maxAttempts - 1) {
+            await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+            continue;
+          }
+        }
       }
-    } catch (err) {
-      console.error("Failed to save lesson notes:", err);
+
       setSaveStatus("error");
-      setSaveMessage("Error saving");
+      setSaveMessage(lastErrorMessage);
       return false;
     } finally {
       setIsSaving(false);
@@ -91,7 +121,7 @@ export default function LessonNotesModal({
   const handleSaveAndClose = async () => {
     const trimmedNotes = notes.trim();
     const trimmedCovered = covered.trim();
-    const success = await saveNotesToApi(trimmedNotes, trimmedCovered);
+    const success = await saveNotesToApi(trimmedNotes, trimmedCovered, false);
     if (success) {
       onClose();
     }
@@ -103,7 +133,7 @@ export default function LessonNotesModal({
     const originalNotes = (session?.feedbackNotes || "").trim();
     const originalCovered = (session?.feedbackCovered || "").trim();
     if (session?.id && (trimmedNotes !== originalNotes || trimmedCovered !== originalCovered)) {
-      await saveNotesToApi(trimmedNotes, trimmedCovered);
+      await saveNotesToApi(trimmedNotes, trimmedCovered, true);
     }
     onClose();
   };
