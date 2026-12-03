@@ -38,7 +38,13 @@ async function ensureCurriculumSchema() {
   }
 }
 
-const VALID_STATUSES = ["NOT_STARTED", "PRACTISED", "MASTERED"] as const;
+const VALID_STATUSES = [
+  "NOT_STARTED",
+  "NOT_COVERED",
+  "NOVICE",
+  "PRACTISED",
+  "MASTERED",
+] as const;
 
 const CreateItemSchema = z.object({
   studentId: z.string().min(1),
