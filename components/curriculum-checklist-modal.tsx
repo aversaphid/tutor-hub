@@ -48,6 +48,7 @@ interface CurriculumChecklistModalProps {
   onClose: () => void;
   student: { id: string; name: string } | null;
   readOnly?: boolean;
+  allowStatusUpdate?: boolean;
   onSelectTopicForNotes?: (topic: string) => void;
 }
 
@@ -110,8 +111,10 @@ export default function CurriculumChecklistModal({
   onClose,
   student,
   readOnly = false,
+  allowStatusUpdate = false,
   onSelectTopicForNotes,
 }: CurriculumChecklistModalProps) {
+  const canUpdateStatus = !readOnly || allowStatusUpdate;
   const [items, setItems] = useState<CurriculumItem[]>([]);
   const [showToStudent, setShowToStudent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -309,7 +312,7 @@ export default function CurriculumChecklistModal({
   };
 
   const handleChangeStatus = async (item: CurriculumItem, nextStatus: CurriculumStatus) => {
-    if (readOnly || nextStatus === item.status) return;
+    if (!canUpdateStatus || nextStatus === item.status) return;
     setItems((prev) =>
       prev.map((i) => (i.id === item.id ? { ...i, status: nextStatus } : i))
     );
@@ -642,7 +645,7 @@ export default function CurriculumChecklistModal({
                       </button>
                     )}
 
-                    {readOnly ? (
+                    {!canUpdateStatus ? (
                       <span
                         className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 ${meta.badgeClass}`}
                       >

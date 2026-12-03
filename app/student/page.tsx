@@ -1183,6 +1183,7 @@ function StudentLobbyContent() {
         onClose={() => setIsCurriculumOpen(false)}
         student={currentUser ? { id: currentUser.id, name: currentUser.name } : null}
         readOnly
+        allowStatusUpdate
       />
 
       <Footer />

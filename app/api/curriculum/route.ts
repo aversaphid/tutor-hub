@@ -243,7 +243,7 @@ export async function PATCH(request: Request) {
   try {
     await ensureCurriculumSchema();
     const user = await getCurrentUser();
-    if (!user || (user.role !== "TUTOR" && user.role !== "HEAD_TUTOR")) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
@@ -258,8 +258,11 @@ export async function PATCH(request: Request) {
 
     const data = parsed.data;
 
-    // 1. Toggle student visibility
+    // 1. Toggle student visibility (staff only)
     if (data.studentId && typeof data.showCurriculumToStudent === "boolean") {
+      if (user.role !== "TUTOR" && user.role !== "HEAD_TUTOR") {
+        return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      }
       const authz = await authorizeStaffForStudent(user, data.studentId);
       if (!authz.ok) {
         return NextResponse.json({ error: authz.error }, { status: authz.status || 403 });
@@ -284,6 +287,41 @@ export async function PATCH(request: Request) {
     });
     if (!existing) {
       return NextResponse.json({ error: "Topic item not found." }, { status: 404 });
+    }
+
+    // Students may only update the status of their own visible topics
+    if (user.role === "TUTEE") {
+      if (existing.studentId !== user.id) {
+        return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      }
+      const studentRecord = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { showCurriculumToStudent: true },
+      });
+      if (!studentRecord?.showCurriculumToStudent) {
+        return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      }
+      if (
+        !data.status ||
+        data.topic !== undefined ||
+        data.category !== undefined ||
+        data.notes !== undefined
+      ) {
+        return NextResponse.json(
+          { error: "Students can only update topic confidence level." },
+          { status: 403 }
+        );
+      }
+
+      const updated = await prisma.curriculumItem.update({
+        where: { id: data.id },
+        data: { status: data.status },
+      });
+      return NextResponse.json({ success: true, item: updated });
+    }
+
+    if (user.role !== "TUTOR" && user.role !== "HEAD_TUTOR") {
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 
     const authz = await authorizeStaffForStudent(user, existing.studentId);
