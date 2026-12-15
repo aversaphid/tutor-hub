@@ -80,6 +80,7 @@ function StudentLobbyContent() {
   const [topicSaved, setTopicSaved] = useState(false);
   const [topicError, setTopicError] = useState(false);
   const [isSavingTopic, setIsSavingTopic] = useState(false);
+  const [isFiveMinTopicWindow, setIsFiveMinTopicWindow] = useState(false);
 
   // Parent / Guardian contact email state
   const [parentEmailInput, setParentEmailInput] = useState("");
@@ -398,6 +399,22 @@ function StudentLobbyContent() {
     };
   }, [currentUser?.id, activeSession?.status, activeSession?.scheduledStartTime]);
 
+  useEffect(() => {
+    if (!activeSession || activeSession.status === "COMPLETED" || activeSession.status === "CANCELLED") {
+      setIsFiveMinTopicWindow(false);
+      return;
+    }
+    const fiveMinBefore = new Date(activeSession.scheduledStartTime).getTime() - 5 * 60 * 1000;
+    const now = Date.now();
+    if (now >= fiveMinBefore || activeSession.status === "IN_PROGRESS") {
+      setIsFiveMinTopicWindow(true);
+      return;
+    }
+    setIsFiveMinTopicWindow(false);
+    const timer = setTimeout(() => setIsFiveMinTopicWindow(true), fiveMinBefore - now + 100);
+    return () => clearTimeout(timer);
+  }, [activeSession?.id, activeSession?.status, activeSession?.scheduledStartTime]);
+
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#0b1120] transition-colors duration-200">
@@ -445,6 +462,15 @@ function StudentLobbyContent() {
   const isMeetingUnlocked =
     activeSession?.status === "IN_PROGRESS" ||
     (activeSession && Date.now() >= unlockThresholdTime && activeSession.status !== "COMPLETED");
+
+  const shouldHighlightTopicBox = Boolean(
+    activeSession &&
+      isFiveMinTopicWindow &&
+      !activeSession.studentTopic?.trim() &&
+      (activeSession.status === "SCHEDULED" ||
+        activeSession.status === "DELAYED" ||
+        activeSession.status === "IN_PROGRESS")
+  );
 
   const renderParentEmailCard = () => (
     <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5 transition-colors">
@@ -789,19 +815,52 @@ function StudentLobbyContent() {
                 {(activeSession.status === "SCHEDULED" ||
                   activeSession.status === "DELAYED" ||
                   activeSession.status === "IN_PROGRESS") && (
-                    <div data-tour="student-topic-box" className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5 transition-colors">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-xl bg-[#48A5EE]/10 text-[#48A5EE] flex items-center justify-center shrink-0">
-                          <BookOpen className="w-3.5 h-3.5" />
+                    <div
+                      data-tour="student-topic-box"
+                      className={`p-4 rounded-2xl border shadow-sm space-y-2.5 transition-all ${
+                        shouldHighlightTopicBox
+                          ? "bg-[#48A5EE]/10 dark:bg-[#48A5EE]/15 border-[#48A5EE] ring-2 ring-[#48A5EE]/60 shadow-[0_0_20px_rgba(72,165,238,0.35)]"
+                          : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div
+                            className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
+                              shouldHighlightTopicBox
+                                ? "bg-[#48A5EE]/20 text-[#48A5EE] animate-pulse"
+                                : "bg-[#48A5EE]/10 text-[#48A5EE]"
+                            }`}
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                          </div>
+                          <div>
+                            <p
+                              className={`text-xs transition-colors ${
+                                shouldHighlightTopicBox
+                                  ? "font-extrabold text-slate-900 dark:text-white"
+                                  : "font-bold text-slate-800 dark:text-slate-100"
+                              }`}
+                            >
+                              What would you like to cover today?
+                            </p>
+                            <p
+                              className={`text-[11px] ${
+                                shouldHighlightTopicBox
+                                  ? "font-semibold text-[#237ec4] dark:text-[#7cc4f8]"
+                                  : "text-slate-500 dark:text-slate-400"
+                              }`}
+                            >
+                              Share a topic, question, or homework you&apos;re stuck on.
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                            What would you like to cover today?
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Your tutor sees this instantly.
-                          </p>
-                        </div>
+                        {shouldHighlightTopicBox && (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#48A5EE] text-white text-[10px] font-bold animate-pulse shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                            <span>Starting soon</span>
+                          </span>
+                        )}
                       </div>
                       <div className="flex gap-2">
                         <input

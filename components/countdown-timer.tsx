@@ -88,9 +88,14 @@ export default function CountdownTimer({
           confetti({ particleCount: 70, spread: 60 });
         } catch { }
       }
+      const tutorDisplay = formatTutorName(newSession.tutor?.name) || "Your tutor";
+      const isActuallyEarly =
+        Date.now() < new Date(newSession.scheduledStartTime).getTime() - 30_000;
       setNotification({
         type: "started",
-        message: `${formatTutorName(newSession.tutor?.name) || "Your tutor"} has started the lesson early! Click below to join.`,
+        message: isActuallyEarly
+          ? `${tutorDisplay} has started the lesson early! Click below to join.`
+          : `${tutorDisplay} has started the lesson! Click below to join.`,
       });
     }
 
@@ -169,8 +174,8 @@ export default function CountdownTimer({
       {notification && (
         <div
           className={`p-3.5 rounded-2xl text-xs font-semibold flex items-center justify-between border animate-in fade-in ${notification.type === "delay"
-              ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"
-              : "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300"
+            ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"
+            : "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300"
             }`}
         >
           <div className="flex items-center gap-2">
@@ -202,22 +207,22 @@ export default function CountdownTimer({
             }${timeLeft.minutes} minutes and ${timeLeft.seconds} seconds`
         }
         className={`rounded-3xl border p-4 sm:p-6 bg-white dark:bg-slate-900 transition-all ${isLiveNow
-            ? "border-emerald-500 dark:border-emerald-500/80 shadow-lg shadow-emerald-500/10"
-            : session.status === "DELAYED"
-              ? "border-amber-400 dark:border-amber-500/80 shadow-md"
-              : "border-slate-200 dark:border-slate-800 shadow-sm"
+          ? "border-emerald-500 dark:border-emerald-500/80 shadow-lg shadow-emerald-500/10"
+          : session.status === "DELAYED"
+            ? "border-amber-400 dark:border-amber-500/80 shadow-md"
+            : "border-slate-200 dark:border-slate-800 shadow-sm"
           }`}
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
           {/* Lesson Overview */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap">
               <span
-                className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${isLiveNow
-                    ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
-                    : session.status === "DELAYED"
-                      ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
-                      : "bg-[#48A5EE]/10 text-[#48A5EE] dark:bg-[#48A5EE]/20"
+                className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ${isLiveNow
+                  ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
+                  : session.status === "DELAYED"
+                    ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
+                    : "bg-[#48A5EE]/10 text-[#48A5EE] dark:bg-[#48A5EE]/20"
                   }`}
               >
                 {isLiveNow
@@ -227,13 +232,13 @@ export default function CountdownTimer({
                     : "Next Lesson"}
               </span>
 
-              <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-[#48A5EE]" />
+              <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 whitespace-nowrap shrink-0">
+                <Calendar className="w-3.5 h-3.5 text-[#48A5EE] shrink-0" />
                 {startFormatted} – {endFormatted}
               </span>
 
               {/* Quick in-card chime toggle */}
-              <div className="flex items-center gap-1 ml-auto sm:ml-2">
+              <div className="flex items-center shrink-0 -ml-1">
                 <button
                   type="button"
                   onClick={() => updatePreferences({ soundMuted: !preferences.soundMuted })}
