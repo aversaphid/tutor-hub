@@ -3813,6 +3813,7 @@ export default function TutorDashboardPage() {
         initialSelectAll={emailModalSelectAll}
         teamsMeetingUrl={emailModalTeamsUrl}
         tutorName={formatTutorName(currentUser?.name) || "Your Tutor"}
+        tutorEmail={currentUser?.email || ""}
       />
 
       <Footer

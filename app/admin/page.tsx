@@ -7799,6 +7799,7 @@ export default function AdminPage() {
         initialSelectAll={emailModalSelectAll}
         teamsMeetingUrl={emailModalTeamsUrl}
         tutorName={emailModalTutorName}
+        tutorEmail={currentUser?.email || ""}
       />
 
       <Footer

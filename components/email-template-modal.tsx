@@ -40,6 +40,7 @@ interface EmailTemplateModalProps {
   initialSelectAll?: boolean;
   teamsMeetingUrl?: string | null;
   tutorName?: string | null;
+  tutorEmail?: string | null;
 }
 
 const DEFAULT_SUBJECT = "Tuition Meeting";
@@ -73,6 +74,7 @@ export default function EmailTemplateModal({
   initialSelectAll = false,
   teamsMeetingUrl: initialTeamsUrl = "",
   tutorName = "Your Tutor",
+  tutorEmail = "",
 }: EmailTemplateModalProps) {
   // Available emails
   const availableEmails = useMemo(() => {
@@ -332,34 +334,85 @@ export default function EmailTemplateModal({
     window.open(outlookWebHref, "_blank", "noopener,noreferrer");
   };
 
-  const handleCopyBody = async () => {
-    try {
-      const escaped = body
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>')
-        .replace(/\r?\n/g, "<br>");
-      const html = `<div style="font-family: Aptos, Calibri, sans-serif; font-size: 11pt;">${escaped}</div>`;
+  // Construct Gmail Web compose link (targeting the tutor's Google Workspace email when available)
+  const gmailHref = useMemo(() => {
+    if (selectedEmails.length === 0) return "#";
+    const params = new URLSearchParams();
+    params.set("view", "cm");
+    params.set("fs", "1");
+    if (tutorEmail?.trim()) params.set("authuser", tutorEmail.trim());
+    params.set("to", selectedEmails.join(","));
+    if (subject.trim()) params.set("su", subject.trim());
+    if (body.trim()) params.set("body", body);
+    return `https://mail.google.com/mail/?${params.toString()}`;
+  }, [selectedEmails, subject, body, tutorEmail]);
 
+  const handleOpenGmail = () => {
+    if (selectedEmails.length === 0) return;
+    window.open(gmailHref, "_blank", "noopener,noreferrer");
+  };
+
+  const handleCopyBody = async () => {
+    const escapeHtml = (str: string) =>
+      str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    const linkedLines = body.split(/\r?\n/).map((line) =>
+      line
+        .split(/(https?:\/\/[^\s<>"{}|\\^`[\]]+)/g)
+        .map((part, idx) => {
+          if (idx % 2 === 1) {
+            const cleanUrl = part.replace(/[.,;!?)]+$/, "");
+            const trailing = part.slice(cleanUrl.length);
+            return `<a href="${escapeHtml(cleanUrl)}" style="color:#0563C1;text-decoration:underline;">${escapeHtml(cleanUrl)}</a>${escapeHtml(trailing)}`;
+          }
+          return escapeHtml(part);
+        })
+        .join("")
+    );
+
+    const html = `<html><body><!--StartFragment--><div style="font-family:Aptos,Calibri,sans-serif;font-size:11pt;line-height:1.4;">${linkedLines.join("<br>")}</div><!--EndFragment--></body></html>`;
+
+    try {
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
         const item = new ClipboardItem({
           "text/html": new Blob([html], { type: "text/html" }),
           "text/plain": new Blob([body], { type: "text/plain" }),
         });
         await navigator.clipboard.write([item]);
-      } else {
-        await navigator.clipboard.writeText(body);
-      }
-      setCopiedBody(true);
-      setTimeout(() => setCopiedBody(false), 2000);
-    } catch {
-      try {
-        await navigator.clipboard.writeText(body);
         setCopiedBody(true);
         setTimeout(() => setCopiedBody(false), 2000);
-      } catch {}
-    }
+        return;
+      }
+    } catch {}
+
+    // Fallback via temporary contentEditable selection for browsers/contexts where ClipboardItem HTML fails
+    try {
+      const container = document.createElement("div");
+      container.contentEditable = "true";
+      container.style.position = "fixed";
+      container.style.left = "-9999px";
+      container.innerHTML = `<div style="font-family:Aptos,Calibri,sans-serif;font-size:11pt;">${linkedLines.join("<br>")}</div>`;
+      document.body.appendChild(container);
+      const range = document.createRange();
+      range.selectNodeContents(container);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      const ok = document.execCommand("copy");
+      sel?.removeAllRanges();
+      document.body.removeChild(container);
+      if (ok) {
+        setCopiedBody(true);
+        setTimeout(() => setCopiedBody(false), 2000);
+        return;
+      }
+    } catch {}
+
+    try {
+      await navigator.clipboard.writeText(body);
+      setCopiedBody(true);
+      setTimeout(() => setCopiedBody(false), 2000);
+    } catch {}
   };
 
   const handleCopyAll = async () => {
@@ -850,7 +903,7 @@ export default function EmailTemplateModal({
               type="button"
               onClick={handleOpenOutlookWeb}
               disabled={selectedEmails.length === 0}
-              className="px-4 py-2.5 rounded-xl bg-[#0F6CBD] hover:bg-[#0d5ca3] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl bg-[#0F6CBD] hover:bg-[#0d5ca3] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               title={
                 selectedEmails.length === 0
                   ? "Select at least one recipient"
@@ -859,6 +912,20 @@ export default function EmailTemplateModal({
             >
               <Mail className="w-3.5 h-3.5" />
               <span>Outlook Web ({selectedEmails.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenGmail}
+              disabled={selectedEmails.length === 0}
+              className="px-3.5 py-2.5 rounded-xl bg-[#EA4335] hover:bg-[#d33426] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              title={
+                selectedEmails.length === 0
+                  ? "Select at least one recipient"
+                  : `Compose in Gmail Web for ${selectedEmails.join(", ")}`
+              }
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>Gmail ({selectedEmails.length})</span>
             </button>
             <button
               type="button"
