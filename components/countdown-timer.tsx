@@ -274,9 +274,9 @@ export default function CountdownTimer({
           </div>
 
           {/* Countdown Clock Display */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className={`flex items-center gap-2 shrink-0 ${isLiveNow ? "md:self-end" : ""}`}>
             {isLiveNow ? (
-              <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300">
+              <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300">
                 <CheckCircle2 className="w-7 h-7 text-emerald-600 dark:text-emerald-400 animate-pulse" />
                 <div>
                   <div className="text-sm font-bold">LESSON IN PROGRESS</div>

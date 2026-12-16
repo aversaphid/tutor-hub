@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Users,
   HelpCircle,
+  Mic,
 } from "lucide-react";
 
 export interface TutorialUser {
@@ -104,6 +105,21 @@ export default function TutorialModal({ isOpen, onClose, user }: TutorialModalPr
       tips: [
         "A live ticking countdown badge displays how much time remains until start.",
         "The button opens your Microsoft Teams meeting room safely and directly.",
+      ],
+    },
+    {
+      id: "student-audio-check",
+      title: "Test Your Microphone & Speakers First",
+      badge: "Audio Check",
+      badgeColor: "bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300",
+      icon: Mic,
+      targetSelector: '[data-tour="student-audio-check"]',
+      description:
+        "Before your lesson starts, click 'Test Mic & Audio' on the Teams Lesson Room card to make sure your speakers/headphones and microphone are working properly.",
+      tips: [
+        "Play the test chime to confirm you can hear your tutor clearly.",
+        "Speak into your mic to see the live volume bar move (or record a quick 3-second playback).",
+        "Your microphone is released automatically when you close the check so Microsoft Teams can use it right away.",
       ],
     },
     {

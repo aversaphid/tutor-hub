@@ -10,8 +10,10 @@ import {
   Monitor,
   HelpCircle,
   Sparkles,
+  Mic,
 } from "lucide-react";
 import { playSessionStartChime } from "@/lib/audio-cues";
+import AudioMicCheckModal from "./audio-mic-check-modal";
 
 interface TeamsLauncherProps {
   meetingUrl?: string | null;
@@ -33,6 +35,7 @@ export default function TeamsLauncher({
   const [copied, setCopied] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
   const [selectedBrowser, setSelectedBrowser] = useState<"edge" | "chrome" | "safari">("edge");
+  const [isAudioCheckOpen, setIsAudioCheckOpen] = useState(false);
 
   const getCleanTeamsUrl = (rawUrl?: string | null) => {
     if (!rawUrl) return "";
@@ -83,8 +86,8 @@ export default function TeamsLauncher({
       }`}
     >
       {/* Top Banner */}
-      <div className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-3.5 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-3.5">
             <div
               className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
@@ -111,6 +114,18 @@ export default function TeamsLauncher({
               </p>
             </div>
           </div>
+
+          {/* Always-available Mic & Audio Check button */}
+          <button
+            type="button"
+            data-tour="student-audio-check"
+            onClick={() => setIsAudioCheckOpen(true)}
+            className="translate-y-0.5 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
+            title="Test your speakers and microphone before joining"
+          >
+            <Mic className="w-3.5 h-3.5 text-[#48A5EE]" />
+            <span>Test Mic &amp; Audio</span>
+          </button>
         </div>
       </div>
 
@@ -257,6 +272,11 @@ export default function TeamsLauncher({
           </div>
         )}
       </div>
+
+      <AudioMicCheckModal
+        isOpen={isAudioCheckOpen}
+        onClose={() => setIsAudioCheckOpen(false)}
+      />
     </div>
   );
 }

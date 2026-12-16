@@ -33,6 +33,7 @@ import {
   Loader2,
   ListChecks,
   FolderOpen,
+  Mic,
 } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -41,6 +42,7 @@ import ExamCountdownModal from "@/components/exam-countdown-modal";
 import CalendarSubscriptionModal from "@/components/calendar-subscription-modal";
 import NotesHistoryModal from "@/components/notes-history-modal";
 import CurriculumChecklistModal from "@/components/curriculum-checklist-modal";
+import AudioMicCheckModal from "@/components/audio-mic-check-modal";
 import HomeworkAttachments from "@/components/homework-attachments";
 import PushNotificationToggle from "@/components/push-notification-toggle";
 import { resolveActiveSession } from "@/lib/session-utils";
@@ -72,6 +74,7 @@ function StudentLobbyContent() {
   const [isCalendarSubOpen, setIsCalendarSubOpen] = useState(false);
   const [isNotesHistoryOpen, setIsNotesHistoryOpen] = useState(false);
   const [isCurriculumOpen, setIsCurriculumOpen] = useState(false);
+  const [isAudioCheckOpen, setIsAudioCheckOpen] = useState(false);
   const [showCurriculumToStudent, setShowCurriculumToStudent] = useState(false);
   const [copiedTutorEmail, setCopiedTutorEmail] = useState(false);
 
@@ -1114,6 +1117,14 @@ function StudentLobbyContent() {
               </button>
               <button
                 type="button"
+                onClick={() => setIsAudioCheckOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 shadow-2xs transition-colors cursor-pointer"
+              >
+                <Mic className="w-3.5 h-3.5 text-[#48A5EE]" />
+                <span>Test Mic &amp; Audio</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setIsCalculatorOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 shadow-2xs transition-colors cursor-pointer"
               >
@@ -1243,6 +1254,12 @@ function StudentLobbyContent() {
         student={currentUser ? { id: currentUser.id, name: currentUser.name } : null}
         readOnly
         allowStatusUpdate
+      />
+
+      {/* Standalone Mic & Audio Check Modal (when no lesson is active) */}
+      <AudioMicCheckModal
+        isOpen={isAudioCheckOpen}
+        onClose={() => setIsAudioCheckOpen(false)}
       />
 
       <Footer />
